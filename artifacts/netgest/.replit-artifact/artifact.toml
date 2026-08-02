@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Netgest"
+description = "Application mobile-first de gestion pour les tenanciers de maquis en Côte d'Ivoire. Permet le scan de ventes par code-barres, le suivi des ardoises (crédits clients), le tableau de bord patron avec écart de caisse, et les alertes de stock bas. Fonctionne hors-ligne avec synchronisation automatique."
+version = "1.0.0"
+id = "artifacts/netgest"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21401
+
+[services.development]
+run = "pnpm --filter @workspace/netgest run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/netgest", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/netgest/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21401"
+BASE_PATH = "/"

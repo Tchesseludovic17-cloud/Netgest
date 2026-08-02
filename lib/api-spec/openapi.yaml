@@ -3,20 +3,34 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Netgest API - Gestion de maquis en Côte d'Ivoire
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: maquis
+    description: Maquis management
+  - name: employes
+    description: Employee management
+  - name: produits
+    description: Product management
+  - name: ventes
+    description: Sales management
+  - name: ardoises
+    description: Credit ledger (ardoises)
+  - name: cloture
+    description: Cash register closing
+  - name: dashboard
+    description: Dashboard and analytics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +38,764 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── Maquis ──────────────────────────────────────────────────────────────────
+  /maquis:
+    post:
+      operationId: createMaquis
+      tags: [maquis]
+      summary: Create a new maquis (onboarding)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaquisInput"
+      responses:
+        "201":
+          description: Maquis created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Maquis"
+        "400":
+          description: Invalid input
+
+  /maquis/{maquiId}:
+    get:
+      operationId: getMaquis
+      tags: [maquis]
+      summary: Get maquis details
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Maquis found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Maquis"
+        "404":
+          description: Not found
+
+  # ── Employés ─────────────────────────────────────────────────────────────────
+  /maquis/{maquiId}/employes:
+    get:
+      operationId: listEmployes
+      tags: [employes]
+      summary: List employees for a maquis
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of employees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Employe"
+    post:
+      operationId: createEmploye
+      tags: [employes]
+      summary: Add an employee to a maquis
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeInput"
+      responses:
+        "201":
+          description: Employee created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employe"
+        "400":
+          description: Invalid input
+
+  /employes/login:
+    post:
+      operationId: loginEmploye
+      tags: [employes]
+      summary: Employee login with maquis code and first name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeLoginInput"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeLoginResponse"
+        "401":
+          description: Invalid code or employee not found
+
+  # ── Produits ──────────────────────────────────────────────────────────────────
+  /maquis/{maquiId}/produits:
+    get:
+      operationId: listProduits
+      tags: [produits]
+      summary: List products for a maquis
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Produit"
+    post:
+      operationId: createProduit
+      tags: [produits]
+      summary: Add a product to a maquis
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProduitInput"
+      responses:
+        "201":
+          description: Product created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Produit"
+        "400":
+          description: Invalid input
+
+  /maquis/{maquiId}/produits/barcode/{barcode}:
+    get:
+      operationId: getProduitByBarcode
+      tags: [produits]
+      summary: Find a product by barcode
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+        - name: barcode
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Product found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Produit"
+        "404":
+          description: Product not found for this barcode
+
+  /produits/{id}:
+    patch:
+      operationId: updateProduit
+      tags: [produits]
+      summary: Update a product (barcode, price, stock, alert threshold)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProduitUpdate"
+      responses:
+        "200":
+          description: Product updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Produit"
+        "404":
+          description: Product not found
+
+  # ── Ventes ────────────────────────────────────────────────────────────────────
+  /ventes:
+    post:
+      operationId: createVente
+      tags: [ventes]
+      summary: Record a sale (scan)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VenteInput"
+      responses:
+        "201":
+          description: Sale recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vente"
+        "400":
+          description: Invalid input
+
+  /ventes/sync:
+    post:
+      operationId: syncVentes
+      tags: [ventes]
+      summary: Sync offline sales to server
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VenteSyncInput"
+      responses:
+        "200":
+          description: Sales synced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenteSyncResponse"
+        "400":
+          description: Invalid input
+
+  /maquis/{maquiId}/ventes:
+    get:
+      operationId: listVentes
+      tags: [ventes]
+      summary: List sales for a maquis (today only)
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of sales for today
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vente"
+
+  # ── Ardoises ──────────────────────────────────────────────────────────────────
+  /maquis/{maquiId}/ardoises:
+    get:
+      operationId: listArdoises
+      tags: [ardoises]
+      summary: List all ardoises for a maquis
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of ardoises
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ardoise"
+    post:
+      operationId: createArdoise
+      tags: [ardoises]
+      summary: Create an ardoise (credit entry)
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArdoiseInput"
+      responses:
+        "201":
+          description: Ardoise created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ardoise"
+        "400":
+          description: Invalid input
+
+  /ardoises/{id}:
+    patch:
+      operationId: updateArdoise
+      tags: [ardoises]
+      summary: Update ardoise (mark as paid)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArdoiseUpdate"
+      responses:
+        "200":
+          description: Ardoise updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ardoise"
+        "404":
+          description: Ardoise not found
+
+  # ── Clôture de caisse ─────────────────────────────────────────────────────────
+  /maquis/{maquiId}/cloture:
+    get:
+      operationId: listClotures
+      tags: [cloture]
+      summary: List cash register closings for a maquis
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of closings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClotureCaisse"
+    post:
+      operationId: createCloture
+      tags: [cloture]
+      summary: Create a cash register closing
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClotureCaisseInput"
+      responses:
+        "201":
+          description: Closing created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClotureCaisse"
+        "400":
+          description: Invalid input
+
+  # ── Dashboard ──────────────────────────────────────────────────────────────────
+  /maquis/{maquiId}/dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: Get today's dashboard summary for patron
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+
+  /maquis/{maquiId}/stock-bas:
+    get:
+      operationId: getStockBas
+      tags: [dashboard]
+      summary: List products with low stock
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Low stock products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Produit"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    # ── Maquis ──────────────────────────────────────────────────────────────────
+    Maquis:
+      type: object
+      required: [id, nom, codeUnique, nombreEmployes, createdAt]
+      properties:
+        id:
+          type: number
+        nom:
+          type: string
+        codeUnique:
+          type: string
+          description: 6-digit unique code for employees
+        nombreEmployes:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+
+    MaquisInput:
+      type: object
+      required: [nom, nombreEmployes]
+      properties:
+        nom:
+          type: string
+          minLength: 1
+        nombreEmployes:
+          type: number
+
+    # ── Employés ─────────────────────────────────────────────────────────────────
+    Employe:
+      type: object
+      required: [id, maquiId, prenom, createdAt]
+      properties:
+        id:
+          type: number
+        maquiId:
+          type: number
+        prenom:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    EmployeInput:
+      type: object
+      required: [prenom]
+      properties:
+        prenom:
+          type: string
+          minLength: 1
+
+    EmployeLoginInput:
+      type: object
+      required: [codeUnique, prenom]
+      properties:
+        codeUnique:
+          type: string
+          minLength: 6
+          maxLength: 6
+        prenom:
+          type: string
+          minLength: 1
+
+    EmployeLoginResponse:
+      type: object
+      required: [employe, maquis]
+      properties:
+        employe:
+          $ref: "#/components/schemas/Employe"
+        maquis:
+          $ref: "#/components/schemas/Maquis"
+
+    # ── Produits ──────────────────────────────────────────────────────────────────
+    Produit:
+      type: object
+      required: [id, maquiId, nom, prix, stockActuel, stockDepart, seuilAlerte, stockBas]
+      properties:
+        id:
+          type: number
+        maquiId:
+          type: number
+        nom:
+          type: string
+        codeBarre:
+          type: ["string", "null"]
+        prix:
+          type: number
+        stockActuel:
+          type: number
+        stockDepart:
+          type: number
+        seuilAlerte:
+          type: number
+          description: "Alert threshold (units)"
+        stockBas:
+          type: boolean
+          description: "True when stockActuel <= seuilAlerte"
+
+    ProduitInput:
+      type: object
+      required: [nom, prix, stockDepart]
+      properties:
+        nom:
+          type: string
+          minLength: 1
+        codeBarre:
+          type: string
+        prix:
+          type: number
+        stockDepart:
+          type: number
+        seuilAlerte:
+          type: number
+          description: "Custom alert threshold. Defaults to 10% of stockDepart if omitted"
+
+    ProduitUpdate:
+      type: object
+      properties:
+        nom:
+          type: string
+          minLength: 1
+        codeBarre:
+          type: ["string", "null"]
+        prix:
+          type: number
+        stockActuel:
+          type: number
+        seuilAlerte:
+          type: number
+
+    # ── Ventes ────────────────────────────────────────────────────────────────────
+    Vente:
+      type: object
+      required: [id, maquiId, produitId, montant, dateHeure, synchronise]
+      properties:
+        id:
+          type: number
+        maquiId:
+          type: number
+        produitId:
+          type: number
+        produitNom:
+          type: ["string", "null"]
+        employeId:
+          type: ["number", "null"]
+        employePrenom:
+          type: ["string", "null"]
+        montant:
+          type: number
+        dateHeure:
+          type: string
+          format: date-time
+        synchronise:
+          type: boolean
+
+    VenteInput:
+      type: object
+      required: [maquiId, produitId, montant, dateHeure]
+      properties:
+        maquiId:
+          type: number
+        produitId:
+          type: number
+        employeId:
+          type: ["number", "null"]
+        montant:
+          type: number
+        dateHeure:
+          type: string
+          format: date-time
+
+    VenteSyncInput:
+      type: object
+      required: [ventes]
+      properties:
+        ventes:
+          type: array
+          items:
+            $ref: "#/components/schemas/VenteInput"
+
+    VenteSyncResponse:
+      type: object
+      required: [synced, errors]
+      properties:
+        synced:
+          type: number
+        errors:
+          type: number
+
+    # ── Ardoises ──────────────────────────────────────────────────────────────────
+    Ardoise:
+      type: object
+      required: [id, maquiId, nomClient, montant, dateCreation, statut]
+      properties:
+        id:
+          type: number
+        maquiId:
+          type: number
+        employeIdCreation:
+          type: ["number", "null"]
+        nomClient:
+          type: string
+        montant:
+          type: number
+        dateCreation:
+          type: string
+          format: date-time
+        statut:
+          type: string
+          enum: [en_cours, regle]
+        dateRemboursement:
+          type: ["string", "null"]
+          format: date-time
+
+    ArdoiseInput:
+      type: object
+      required: [nomClient, montant]
+      properties:
+        nomClient:
+          type: string
+          minLength: 1
+        montant:
+          type: number
+        employeIdCreation:
+          type: ["number", "null"]
+
+    ArdoiseUpdate:
+      type: object
+      properties:
+        statut:
+          type: string
+          enum: [en_cours, regle]
+        montant:
+          type: number
+
+    # ── Clôture de caisse ─────────────────────────────────────────────────────────
+    ClotureCaisse:
+      type: object
+      required: [id, maquiId, date, montantAttendu, montantCompte, ecart, createdAt]
+      properties:
+        id:
+          type: number
+        maquiId:
+          type: number
+        date:
+          type: string
+          format: date
+        montantAttendu:
+          type: number
+        montantCompte:
+          type: number
+        ecart:
+          type: number
+          description: "montantCompte - montantAttendu (negative = missing money)"
+        employeId:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    ClotureCaisseInput:
+      type: object
+      required: [date, montantCompte]
+      properties:
+        date:
+          type: string
+          format: date
+        montantCompte:
+          type: number
+        employeId:
+          type: ["number", "null"]
+
+    # ── Dashboard ──────────────────────────────────────────────────────────────────
+    DashboardEmployeStat:
+      type: object
+      required: [prenom, ca, nombreVentes]
+      properties:
+        employeId:
+          type: ["number", "null"]
+        prenom:
+          type: string
+        ca:
+          type: number
+        nombreVentes:
+          type: number
+
+    Dashboard:
+      type: object
+      required: [date, caJour, nombreVentesJour, totalArdoisesEnCours, nombreArdoisesEnCours, produitsStockBas, statsByEmploye]
+      properties:
+        date:
+          type: string
+        caJour:
+          type: number
+          description: "Total revenue for the day"
+        nombreVentesJour:
+          type: number
+        totalArdoisesEnCours:
+          type: number
+          description: "Total credit outstanding"
+        nombreArdoisesEnCours:
+          type: number
+        produitsStockBas:
+          type: number
+          description: "Number of products with low stock"
+        derniereCloture:
+          description: "Last cash register closing"
+          oneOf:
+            - $ref: "#/components/schemas/ClotureCaisse"
+            - type: "null"
+        statsByEmploye:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardEmployeStat"

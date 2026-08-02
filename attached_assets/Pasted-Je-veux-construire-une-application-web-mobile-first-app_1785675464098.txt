@@ -1,0 +1,65 @@
+Je veux construire une application web mobile-first appelée Netgest — un outil de gestion pour les tenanciers de maquis en Côte d'Ivoire, remplaçant le comptage manuel de fin de soirée et le suivi papier des crédits clients.
+
+STACK : Next.js en PWA (Progressive Web App) pour fonctionner hors-ligne, base de données PostgreSQL, synchronisation automatique dès qu'une connexion redevient disponible.
+
+CONTRAINTE TECHNIQUE ABSOLUE : l'application doit fonctionner sans connexion internet stable. Chaque scan de vente doit s'enregistrer localement sur le téléphone en priorité, puis se synchroniser automatiquement avec le serveur dès qu'une connexion est disponible. Aucune vente ne doit être perdue en cas de coupure.
+
+FONCTIONNALITÉS DE LA V1 :
+
+1. ONBOARDING DU PATRON
+   - Nom du maquis
+   - Nombre d'employés (0 si solo, jusqu'à 3 pour la version avec employés)
+   - Génération automatique d'un code unique du maquis (6 chiffres) pour les employés
+
+2. CONFIGURATION DES PRODUITS
+   - Liste préchargée des 15 boissons les plus courantes (voir liste ci-dessous), avec possibilité d'ajouter d'autres produits manuellement
+   - Pour chaque produit : associer un code-barres (scanné une fois à la configuration) et définir le stock de départ
+   - Liste préchargée à intégrer : Flag, Bock, Beaufort Lager, Castel Beer, Guinness, Ivoire, Ivoire Black, Number One, Gold 5.5, Doppel Munich, Chill Citron, Heineken, Desperados, Youki, World Cola
+
+3. CONNEXION EMPLOYÉ (si applicable)
+   - Écran "Je suis employé" : l'employé entre le code unique du maquis + son prénom
+   - Accède directement à un tableau de bord limité (scan de vente, ardoises, alertes stock) — sans accès au CA, ni à l'écart de caisse
+
+4. SCAN DE VENTE
+   - Scanner le code-barres de la boisson servie via la caméra du téléphone
+   - Chaque scan déduit automatiquement 1 unité du stock et enregistre la vente avec son montant (prix du produit) et l'identifiant de l'employé (ou du patron si solo)
+   - Fonctionne hors-ligne, synchronisation automatique dès que la connexion revient
+   - Bouton de secours "ajouter manuellement" en cas d'échec du scan (bouteille mouillée, mauvais éclairage) — visible et accessible au patron uniquement pour validation si nécessaire
+
+5. CARNET D'ARDOISES NUMÉRIQUE
+   - Accessible aux employés ET au patron : ajouter une ardoise (nom du client, montant, date)
+   - Marquer une ardoise comme réglée : réservé au patron uniquement
+   - Vue d'ensemble : liste des ardoises en cours, triée du plus ancien au plus récent, avec total dû affiché en haut
+
+6. TABLEAU DE BORD DU PATRON (langage simple, chiffres visuels, pas de jargon)
+   - Chiffre d'affaires du jour affiché en gros
+   - Comparaison "Argent attendu en caisse" vs "Argent réellement compté" (le patron entre le montant compté manuellement), avec code couleur vert (ça correspond) ou rouge (écart détecté), calculée globalement ET par employé si plusieurs employés
+   - Total des ardoises en cours
+   - Liste des produits en stock bas avec message simple : "Il reste X unités de [produit], pensez à recommander"
+
+7. ALERTES DE STOCK BAS
+   - Visible par les employés ET le patron
+   - Seuil d'alerte configurable par produit (par défaut : alerte quand il reste moins de 10% du stock de départ)
+
+8. BASE DE DONNÉES
+   - maquis (id, nom, code_unique, nombre_employes, date_creation)
+   - employes (id, maquis_id, prenom, date_creation)
+   - produits (id, maquis_id, nom, code_barre, prix, stock_actuel, seuil_alerte)
+   - ventes (id, maquis_id, produit_id, employe_id, date_heure, montant, synchronise)
+   - ardoises (id, maquis_id, employe_id_creation, nom_client, montant, date_creation, statut, date_remboursement)
+   - cloture_caisse (id, maquis_id, date, montant_attendu, montant_compte, ecart, employe_id concerné si applicable)
+
+ORDRE DE CONSTRUCTION SOUHAITÉ :
+1. Base de données
+2. Mode hors-ligne et synchronisation (priorité absolue avant tout le reste)
+3. Onboarding patron + génération code employé
+4. Configuration des produits avec les 15 boissons préchargées
+5. Connexion employé via code
+6. Scan de vente
+7. Carnet d'ardoises
+8. Tableau de bord patron avec écart de caisse
+9. Alertes de stock bas
+
+Priorité numéro 1 : le mode hors-ligne doit être fiable avant toute autre fonctionnalité — un maquis avec une connexion instable est la norme, pas l'exception.
+
+Explique-moi chaque étape simplement au fur et à mesure, je ne suis pas développeur.
