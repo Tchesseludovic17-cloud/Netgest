@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './affiliationData';
 export * from './ardoise';
 export * from './ardoiseInput';
 export * from './ardoiseStatut';
@@ -19,6 +20,7 @@ export * from './employe';
 export * from './employeInput';
 export * from './employeLoginInput';
 export * from './employeLoginResponse';
+export * from './filleulStat';
 export * from './healthStatus';
 export * from './maquis';
 export * from './maquisInput';

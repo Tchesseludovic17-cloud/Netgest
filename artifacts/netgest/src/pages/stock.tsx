@@ -42,9 +42,7 @@ export default function Stock() {
   const [, setLocation] = useLocation();
   const [openAdd, setOpenAdd] = useState(false);
 
-  const { data: produits = [], isLoading } = useListProduits(maquisId!, {
-    query: { enabled: !!maquisId }
-  });
+  const { data: produits = [], isLoading } = useListProduits(maquisId!);
 
   const createMutation = useCreateProduit();
 

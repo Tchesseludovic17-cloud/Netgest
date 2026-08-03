@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AffiliationData,
   Ardoise,
   ArdoiseInput,
   ArdoiseUpdate,
@@ -1471,6 +1472,83 @@ export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetDashboardQueryOptions(maquiId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAffiliationsUrl = (maquiId: number,) => {
+
+
+
+
+  return `/api/maquis/${maquiId}/affiliations`
+}
+
+/**
+ * @summary Get referral code and list of referred patrons (filleuls)
+ */
+export const getAffiliations = async (maquiId: number, options?: Parameters<typeof customFetch>[1]): Promise<AffiliationData> => {
+
+  return customFetch<AffiliationData>(getGetAffiliationsUrl(maquiId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAffiliationsQueryKey = (maquiId: number,) => {
+    return [
+    `/api/maquis/${maquiId}/affiliations`
+    ] as const;
+    }
+
+
+export const getGetAffiliationsQueryOptions = <TData = Awaited<ReturnType<typeof getAffiliations>>, TError = ErrorType<void>>(maquiId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAffiliations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAffiliationsQueryKey(maquiId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAffiliations>>> = ({ signal }) => getAffiliations(maquiId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: maquiId !== null && maquiId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAffiliations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAffiliationsQueryResult = NonNullable<Awaited<ReturnType<typeof getAffiliations>>>
+export type GetAffiliationsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get referral code and list of referred patrons (filleuls)
+ */
+
+export function useGetAffiliations<TData = Awaited<ReturnType<typeof getAffiliations>>, TError = ErrorType<void>>(
+ maquiId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAffiliations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAffiliationsQueryOptions(maquiId,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

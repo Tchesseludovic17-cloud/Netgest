@@ -455,6 +455,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/Dashboard"
 
+  /maquis/{maquiId}/affiliations:
+    get:
+      operationId: getAffiliations
+      tags: [maquis]
+      summary: Get referral code and list of referred patrons (filleuls)
+      parameters:
+        - name: maquiId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Affiliation data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliationData"
+        "404":
+          description: Maquis not found
+
   /maquis/{maquiId}/stock-bas:
     get:
       operationId: getStockBas
@@ -488,7 +509,7 @@ components:
     # ── Maquis ──────────────────────────────────────────────────────────────────
     Maquis:
       type: object
-      required: [id, nom, codeUnique, nombreEmployes, createdAt]
+      required: [id, nom, codeUnique, codeParrainage, modeSolo, nombreEmployes, createdAt]
       properties:
         id:
           type: number
@@ -497,6 +518,12 @@ components:
         codeUnique:
           type: string
           description: 6-digit unique code for employees
+        codeParrainage:
+          type: string
+          description: 8-character referral code for affiliate program
+        modeSolo:
+          type: boolean
+          description: True when patron operates alone (no employees)
         nombreEmployes:
           type: number
         createdAt:
@@ -512,6 +539,39 @@ components:
           minLength: 1
         nombreEmployes:
           type: number
+        modeSolo:
+          type: boolean
+          description: Set to true for solo patron mode
+        codeParrain:
+          type: string
+          description: Optional referral code from an existing patron (affiliate)
+
+    # ── Affiliations ──────────────────────────────────────────────────────────────
+    FilleulStat:
+      type: object
+      required: [id, nom, dateInscription, dateFinCommission]
+      properties:
+        id:
+          type: number
+        nom:
+          type: string
+        dateInscription:
+          type: string
+          format: date-time
+        dateFinCommission:
+          type: string
+          format: date-time
+
+    AffiliationData:
+      type: object
+      required: [codeParrainage, filleuls]
+      properties:
+        codeParrainage:
+          type: string
+        filleuls:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilleulStat"
 
     # ── Employés ─────────────────────────────────────────────────────────────────
     Employe:

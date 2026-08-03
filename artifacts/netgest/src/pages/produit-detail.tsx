@@ -19,9 +19,7 @@ export default function ProduitDetail() {
   const queryClient = useQueryClient();
 
   const id = Number(params?.id);
-  const { data: produits = [] } = useListProduits(maquisId!, {
-    query: { enabled: !!maquisId }
-  });
+  const { data: produits = [] } = useListProduits(maquisId!);
 
   const produit = produits.find(p => p.id === id);
   const updateMutation = useUpdateProduit();

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#FF8000"/>
+  <!-- Store building -->
+  <rect x="116" y="240" width="280" height="180" rx="14" fill="white" fill-opacity="0.92"/>
+  <!-- Door -->
+  <rect x="202" y="314" width="80" height="106" rx="10" fill="#FF8000"/>
+  <!-- Window -->
+  <rect x="304" y="292" width="68" height="68" rx="8" fill="#FF8000" fill-opacity="0.6"/>
+  <!-- Roof -->
+  <polygon points="96,240 256,128 416,240" fill="white" fill-opacity="0.92"/>
+  <!-- Brand N inside door -->
+  <text x="242" y="380" font-family="system-ui,-apple-system,sans-serif" font-size="56" font-weight="800" text-anchor="middle" fill="white">N</text>
+</svg>

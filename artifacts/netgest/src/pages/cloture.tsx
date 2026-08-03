@@ -18,9 +18,7 @@ export default function Cloture() {
   const [montantCompte, setMontantCompte] = useState("");
   const [clotureResult, setClotureResult] = useState<{ attendu: number; compte: number; ecart: number } | null>(null);
 
-  const { data: dashboard } = useGetDashboard(maquisId!, {
-    query: { enabled: !!maquisId }
-  });
+  const { data: dashboard } = useGetDashboard(maquisId!);
 
   const clotureMutation = useCreateCloture();
 
@@ -29,11 +27,12 @@ export default function Cloture() {
 
     try {
       const result = await clotureMutation.mutateAsync({
+        maquiId: maquisId!,
         data: {
-          date: new Date().toISOString(),
+          date: new Date().toISOString().split("T")[0], // YYYY-MM-DD
           montantCompte: Number(montantCompte),
-          employeId: role === 'employe' ? employeId : undefined,
-        }
+          employeId: role === "employe" ? employeId : undefined,
+        },
       });
       
       setClotureResult({

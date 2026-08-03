@@ -11,6 +11,10 @@ export interface Maquis {
   nom: string;
   /** 6-digit unique code for employees */
   codeUnique: string;
+  /** 8-character referral code for affiliate program */
+  codeParrainage: string;
+  /** True when patron operates alone (no employees) */
+  modeSolo: boolean;
   nombreEmployes: number;
   createdAt: Date;
 }

@@ -7,6 +7,7 @@ import ventesRouter from "./ventes";
 import ardoisesRouter from "./ardoises";
 import clotureRouter from "./cloture";
 import dashboardRouter from "./dashboard";
+import affiliationsRouter from "./affiliations";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(ventesRouter);
 router.use(ardoisesRouter);
 router.use(clotureRouter);
 router.use(dashboardRouter);
+router.use(affiliationsRouter);
 
 export default router;

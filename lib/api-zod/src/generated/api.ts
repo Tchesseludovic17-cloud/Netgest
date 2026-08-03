@@ -24,13 +24,17 @@ export const HealthCheckResponse = zod.object({
 
 export const CreateMaquisBody = zod.object({
   "nom": zod.string().min(1),
-  "nombreEmployes": zod.number()
+  "nombreEmployes": zod.number(),
+  "modeSolo": zod.boolean().optional().describe('Set to true for solo patron mode'),
+  "codeParrain": zod.string().optional().describe('Optional referral code from an existing patron (affiliate)')
 })
 
 export const CreateMaquisResponse = zod.object({
   "id": zod.number(),
   "nom": zod.string(),
   "codeUnique": zod.string().describe('6-digit unique code for employees'),
+  "codeParrainage": zod.string().describe('8-character referral code for affiliate program'),
+  "modeSolo": zod.boolean().describe('True when patron operates alone (no employees)'),
   "nombreEmployes": zod.number(),
   "createdAt": zod.coerce.date()
 })
@@ -47,6 +51,8 @@ export const GetMaquisResponse = zod.object({
   "id": zod.number(),
   "nom": zod.string(),
   "codeUnique": zod.string().describe('6-digit unique code for employees'),
+  "codeParrainage": zod.string().describe('8-character referral code for affiliate program'),
+  "modeSolo": zod.boolean().describe('True when patron operates alone (no employees)'),
   "nombreEmployes": zod.number(),
   "createdAt": zod.coerce.date()
 })
@@ -115,6 +121,8 @@ export const LoginEmployeResponse = zod.object({
   "id": zod.number(),
   "nom": zod.string(),
   "codeUnique": zod.string().describe('6-digit unique code for employees'),
+  "codeParrainage": zod.string().describe('8-character referral code for affiliate program'),
+  "modeSolo": zod.boolean().describe('True when patron operates alone (no employees)'),
   "nombreEmployes": zod.number(),
   "createdAt": zod.coerce.date()
 })
@@ -435,6 +443,24 @@ export const GetDashboardResponse = zod.object({
   "prenom": zod.string(),
   "ca": zod.number(),
   "nombreVentes": zod.number()
+}))
+})
+
+
+/**
+ * @summary Get referral code and list of referred patrons (filleuls)
+ */
+export const GetAffiliationsParams = zod.object({
+  "maquiId": zod.coerce.number()
+})
+
+export const GetAffiliationsResponse = zod.object({
+  "codeParrainage": zod.string(),
+  "filleuls": zod.array(zod.object({
+  "id": zod.number(),
+  "nom": zod.string(),
+  "dateInscription": zod.coerce.date(),
+  "dateFinCommission": zod.coerce.date()
 }))
 })
 

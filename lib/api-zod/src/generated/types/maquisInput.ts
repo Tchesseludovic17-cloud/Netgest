@@ -10,4 +10,8 @@ export interface MaquisInput {
   /** @minLength 1 */
   nom: string;
   nombreEmployes: number;
+  /** Set to true for solo patron mode */
+  modeSolo?: boolean;
+  /** Optional referral code from an existing patron (affiliate) */
+  codeParrain?: string;
 }

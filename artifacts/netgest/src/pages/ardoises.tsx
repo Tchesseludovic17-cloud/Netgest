@@ -42,9 +42,7 @@ export default function Ardoises() {
   const [openAdd, setOpenAdd] = useState(false);
   const [selectedArdoise, setSelectedArdoise] = useState<number | null>(null);
 
-  const { data: ardoises = [], isLoading } = useListArdoises(maquisId!, {
-    query: { enabled: !!maquisId }
-  });
+  const { data: ardoises = [], isLoading } = useListArdoises(maquisId!);
 
   const createMutation = useCreateArdoise();
   const updateMutation = useUpdateArdoise();
@@ -60,12 +58,12 @@ export default function Ardoises() {
   const onSubmit = async (values: z.infer<typeof ardoiseSchema>) => {
     try {
       await createMutation.mutateAsync({
+        maquiId: maquisId!,
         data: {
-          maquiId: maquisId!,
           nomClient: values.nomClient,
           montant: values.montant,
-          employeIdCreation: role === 'employe' ? employeId : undefined,
-        }
+          employeIdCreation: role === "employe" ? employeId : undefined,
+        },
       });
       queryClient.invalidateQueries({ queryKey: getListArdoisesQueryKey(maquisId!) });
       setOpenAdd(false);

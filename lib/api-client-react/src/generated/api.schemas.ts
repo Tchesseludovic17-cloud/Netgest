@@ -14,6 +14,10 @@ export interface Maquis {
   nom: string;
   /** 6-digit unique code for employees */
   codeUnique: string;
+  /** 8-character referral code for affiliate program */
+  codeParrainage: string;
+  /** True when patron operates alone (no employees) */
+  modeSolo: boolean;
   nombreEmployes: number;
   createdAt: string;
 }
@@ -22,6 +26,22 @@ export interface MaquisInput {
   /** @minLength 1 */
   nom: string;
   nombreEmployes: number;
+  /** Set to true for solo patron mode */
+  modeSolo?: boolean;
+  /** Optional referral code from an existing patron (affiliate) */
+  codeParrain?: string;
+}
+
+export interface FilleulStat {
+  id: number;
+  nom: string;
+  dateInscription: string;
+  dateFinCommission: string;
+}
+
+export interface AffiliationData {
+  codeParrainage: string;
+  filleuls: FilleulStat[];
 }
 
 export interface Employe {
