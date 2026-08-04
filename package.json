@@ -10,7 +10,9 @@
   },
   "private": true,
   "dependencies": {
-    "@replit/connectors-sdk": "^0.4.1"
+    "@replit/connectors-sdk": "^0.4.1",
+    "localforage": "^1.10.0",
+    "@zxing/library": "^0.18.6"
   },
   "devDependencies": {
     "prettier": "^3.9.6",
