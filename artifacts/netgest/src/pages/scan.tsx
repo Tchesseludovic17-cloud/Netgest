@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
-import { useListProduits } from "@workspace/api-client-react";
+import { useListProduits, getListProduitsQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/hooks/use-session";
 import { useOfflineQueue } from "@/hooks/use-offline-queue";
 import { useToast } from "@/hooks/use-toast";
@@ -21,6 +22,7 @@ export default function Scan() {
   const { maquisId, employeId, role } = useSession();
   const { addVente } = useOfflineQueue();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
@@ -71,8 +73,8 @@ export default function Scan() {
         controls = await reader.decodeFromVideoDevice(undefined, videoRef.current!, (result, _err) => {
           if (cancelled) return;
           if (result) {
-            setScannedBarcode(result.getText());
-            setIsScanning(false);
+            const code = result.getText()?.trim();
+            if (code) handleDetectedCode(code);
           }
         });
 
@@ -120,7 +122,25 @@ export default function Scan() {
     }
   };
 
-  const confirmSale = (produitId: number, montant: number) => {
+  // Handle a detected barcode string
+  const handleDetectedCode = (code: string) => {
+    // normalize
+    const normalized = code.trim();
+    setScannedBarcode(normalized);
+
+    // find product
+    const prod = produits.find((p) => (p.codeBarre || '').trim() === normalized);
+    if (prod) {
+      // Auto-confirm the sale immediately to keep scanner permanent
+      confirmSale(prod.id, prod.prix, true);
+    } else {
+      // leave scannedBarcode set so UI shows "Produit inconnu"
+      // stop scanning to allow manual assignment
+      setIsScanning(false);
+    }
+  };
+
+  const confirmSale = (produitId: number, montant: number, auto = false) => {
     const vente = {
       maquiId: maquisId!,
       produitId,
@@ -129,14 +149,43 @@ export default function Scan() {
       dateHeure: new Date().toISOString(),
     };
     addVente(vente);
+
+    // Optimistic local update: decrement stock locally so UI reflects sale immediately
+    try {
+      const key = getListProduitsQueryKey(maquisId!);
+      queryClient.setQueryData(key, (old: any) => {
+        if (!old) return old;
+        // old is the produits array
+        return (old as any).map((p: any) => {
+          if (p.id === produitId) {
+            const newStock = Math.max(0, (p.stockActuel || 0) - 1);
+            return {
+              ...p,
+              stockActuel: newStock,
+              stockBas: typeof p.seuilAlerte === 'number' ? newStock <= p.seuilAlerte : p.stockDepart ? newStock <= Math.floor(p.stockDepart * 0.1) : false,
+            };
+          }
+          return p;
+        });
+      });
+    } catch (e) {
+      console.warn('Failed to update local produit cache', e);
+    }
+
     setScannedBarcode(null);
     setDrawerOpen(false);
     toast({
       title: "Vente enregistrée",
       description: "La vente a été ajoutée à la file.",
     });
-    // Auto-restart scanning
-    setIsScanning(true);
+
+    if (auto) {
+      // keep scanning (permanent scanner): small delay to avoid duplicate reads
+      setTimeout(() => setIsScanning(true), 500);
+    } else {
+      // Auto-restart scanning
+      setIsScanning(true);
+    }
   };
 
   return (
