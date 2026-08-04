@@ -20,13 +20,13 @@ export function useOfflineQueue() {
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
-    
+
     // Sync cross-tab/cross-component
     const handleStorage = () => {
       const stored = localStorage.getItem('netgest_offline_queue');
       setQueue(stored ? JSON.parse(stored) : []);
     };
-    
+
     const handleCustomChange = (e: any) => {
       setQueue(e.detail);
     };
@@ -51,6 +51,7 @@ export function useOfflineQueue() {
   }, []);
 
   const addVente = useCallback((vente: VenteInput) => {
+    console.debug('[offlineQueue] addVente', vente);
     const localId = Math.random().toString(36).substring(2, 9);
     const newQueue = [...queue, { localId, vente }];
     saveQueue(newQueue);
