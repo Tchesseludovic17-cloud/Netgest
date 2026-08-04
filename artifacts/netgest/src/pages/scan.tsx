@@ -26,7 +26,8 @@ export default function Scan() {
   const controlsRef = useRef<{ stop: () => void } | null>(null);
 
   const [scannedBarcode, setScannedBarcode] = useState<string | null>(null);
-  const [isScanning, setIsScanning] = useState(false);
+  // Start scanning automatically when the page opens — scanner is the primary feature
+  const [isScanning, setIsScanning] = useState(true);
   const [cameraError, setCameraError] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -77,7 +78,11 @@ export default function Scan() {
     return () => {
       cancelled = true;
       if (controlsRef.current) {
-        controlsRef.current.stop();
+        try {
+          controlsRef.current.stop();
+        } catch (e) {
+          // ignore
+        }
         controlsRef.current = null;
       }
     };
