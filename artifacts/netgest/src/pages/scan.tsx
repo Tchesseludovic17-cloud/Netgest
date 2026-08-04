@@ -26,7 +26,8 @@ export default function Scan() {
   const controlsRef = useRef<{ stop: () => void } | null>(null);
 
   const [scannedBarcode, setScannedBarcode] = useState<string | null>(null);
-  const [isScanning, setIsScanning] = useState(false);
+  // Start scanning automatically when the page opens — scanner is the primary feature
+  const [isScanning, setIsScanning] = useState(true);
   const [cameraError, setCameraError] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -37,51 +38,87 @@ export default function Scan() {
     : null;
 
   useEffect(() => {
-    if (!isScanning || !videoRef.current) return;
-
-    const video = videoRef.current;
+    if (!videoRef.current) return;
     let cancelled = false;
-
-    setCameraError(false);
-
+    let controls: any = null;
     const reader = new BrowserMultiFormatReader();
 
-    reader
-      .decodeFromConstraints(
-        // Request the back (environment) camera explicitly for mobile
-        { video: { facingMode: { ideal: "environment" } } },
-        video,
-        (result, _err) => {
+    async function startCameraAndReader() {
+      try {
+        // Force the permission prompt and get the camera stream
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        // Attach the stream to the video element so preview appears reliably
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          try {
+            await videoRef.current.play();
+          } catch (e) {
+            // autoplay may be blocked but stream is still attached
+            console.warn('video.play() failed (autoplay policy), continuing');
+          }
+        }
+
+        // Use decodeFromVideoDevice which selects a camera and works well on mobile
+        controls = await reader.decodeFromVideoDevice(undefined, videoRef.current!, (result, _err) => {
           if (cancelled) return;
           if (result) {
             setScannedBarcode(result.getText());
             setIsScanning(false);
           }
-        }
-      )
-      .then((controls) => {
-        if (cancelled) {
-          // cleanup already ran before .then() — stop immediately
-          controls.stop();
-        } else {
-          controlsRef.current = controls;
-        }
-      })
-      .catch((_err) => {
-        if (!cancelled) {
-          setCameraError(true);
-          setIsScanning(false);
-        }
-      });
+        });
+
+        controlsRef.current = controls;
+        setCameraError(false);
+      } catch (e) {
+        console.error("Camera start failed:", e);
+        setCameraError(true);
+        setIsScanning(false);
+      }
+    }
+
+    if (isScanning) startCameraAndReader();
 
     return () => {
       cancelled = true;
-      if (controlsRef.current) {
-        controlsRef.current.stop();
-        controlsRef.current = null;
+      try {
+        if (controls) controls.stop();
+      } catch (e) {
+        // ignore
       }
+      try {
+        if (controlsRef.current) {
+          controlsRef.current.stop();
+          controlsRef.current = null;
+        }
+      } catch (e) {
+        // ignore
+      }
+      const s = videoRef.current?.srcObject as MediaStream | null;
+      if (s) s.getTracks().forEach((t) => t.stop());
+      if (videoRef.current) videoRef.current.srcObject = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isScanning]);
+
+  const requestCamera = async () => {
+    try {
+      await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+      setCameraError(false);
+      setIsScanning(true);
+    } catch (e) {
+      console.error('Permission denied or camera unavailable', e);
+      setCameraError(true);
+    }
+  };
 
   const confirmSale = (produitId: number, montant: number) => {
     const vente = {
@@ -104,6 +141,11 @@ export default function Scan() {
 
   return (
     <div className="flex flex-col h-full bg-background relative">
+      {/* Debug/status overlay (temporary) */}
+      <div className="fixed top-3 left-3 z-50 bg-black/60 text-white text-xs px-2 py-1 rounded">
+        isScanning: {String(isScanning)} — cameraError: {String(cameraError)} — readyState: {videoRef.current?.readyState ?? 'n/a'}
+      </div>
+
       {/* Viewfinder area */}
       <div className="flex-1 bg-black relative flex flex-col items-center justify-center overflow-hidden">
         {/* Video element — autoPlay + playsInline + muted are required for mobile */}
@@ -127,6 +169,9 @@ export default function Scan() {
             <p className="text-white/70 text-center text-sm">
               Impossible d'accéder à la caméra. Vérifiez les permissions ou utilisez la sélection manuelle.
             </p>
+            <div>
+              <Button onClick={requestCamera} className="mt-2">Activer la caméra</Button>
+            </div>
           </div>
         )}
 
