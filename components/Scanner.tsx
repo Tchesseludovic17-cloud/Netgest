@@ -1,143 +1,152 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Html5Qrcode } from 'html5-qrcode';
 import { enqueueSale } from '../lib/offlineQueue';
 
 // NOTE: Ce composant doit être rendu uniquement côté client (Next.js SSR-safe).
-// Il tente BarcodeDetector puis bascule sur un decodeur JS si nécessaire.
+// Utilise html5-qrcode pour scanner les codes-barres et QR codes.
 
 type Props = {
   maquisId: string;
-  produitMap: { [codeBarre: string]: { id: string; nom: string; prix: number } };
+  produitMap: {
+    [codeBarre: string]: {
+      id: string;
+      nom: string;
+      prix: number;
+      stockActuel: number;
+      seuilAlerte: number;
+      stockDepart: number;
+    };
+  };
+  onStockUpdate?: (produitId: string, newStock: number) => void;
   employeId?: string | null;
   isPatron?: boolean;
 };
 
-export default function Scanner({ maquisId, produitMap, employeId, isPatron }: Props) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+export default function Scanner({ maquisId, produitMap, employeId, isPatron, onStockUpdate }: Props) {
   const [scanning, setScanning] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageType, setMessageType] = useState<'success' | 'warning' | 'error'>('success');
+  const scannerRef = React.useRef<Html5Qrcode | null>(null);
 
   useEffect(() => {
-    let stream: MediaStream | null = null;
-    let rafId: number | null = null;
-    let barcodeDetector: any = null;
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-
-    async function startCamera() {
+    async function initializeScanner() {
       setMessage(null);
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false,
+        const scanner = new Html5Qrcode('reader', {
+          formFactor: 'portrait',
+          aspectRatio: 0.5625,
         });
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
-      } catch (err) {
-        console.error('Erreur accès caméra:', err);
-        setMessage('Impossible d’accéder à la caméra. Vérifiez les permissions et que le site est en HTTPS.');
-        return;
-      }
 
-      // Essayer BarcodeDetector si disponible
-      if ('BarcodeDetector' in window) {
-        try {
-          // @ts-ignore
-          barcodeDetector = new (window as any).BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_e', 'code_128', 'qr_code'] });
-        } catch (e) {
-          barcodeDetector = null;
-        }
-      }
+        scannerRef.current = scanner;
 
-      setScanning(true);
+        // Configuration pour scanner les codes QR et codes-barres
+        const config = {
+          fps: 10,
+          qrbox: { width: 250, height: 250 },
+          aspectRatio: 0.5625,
+          disableFlip: false,
+        };
 
-      if (barcodeDetector) {
-        const loop = async () => {
-          if (!videoRef.current || videoRef.current.readyState < 2) {
-            rafId = requestAnimationFrame(loop);
-            return;
-          }
-          try {
-            const detections = await barcodeDetector.detect(videoRef.current);
-            if (detections && detections.length) {
-              const raw = detections[0].rawValue;
-              handleDetectedCode(raw);
+        // Démarrer le scanner avec la caméra arrière
+        await scanner.start(
+          { facingMode: 'environment' },
+          config,
+          async (decodedText: string) => {
+            // Code détecté
+            if (scanning) {
+              await handleDetectedCode(decodedText);
             }
-          } catch (e) {
-            console.warn('BarcodeDetector erreur', e);
+          },
+          (error: any) => {
+            // Silencieusement ignorer les erreurs de décodage
           }
-          rafId = requestAnimationFrame(loop);
-        };
-        loop();
-      } else {
-        // fallback simple: capturer frame toutes les 300ms et traiter via decodeur externe si intégré
-        const fallbackLoop = async () => {
-          if (!videoRef.current || !ctx) {
-            rafId = window.setTimeout(fallbackLoop, 300) as unknown as number;
-            return;
-          }
-          const w = videoRef.current.videoWidth;
-          const h = videoRef.current.videoHeight;
-          if (!w || !h) {
-            rafId = window.setTimeout(fallbackLoop, 300) as unknown as number;
-            return;
-          }
-          canvas.width = w;
-          canvas.height = h;
-          ctx.drawImage(videoRef.current, 0, 0, w, h);
-          const imageData = ctx.getImageData(0, 0, w, h);
-          // Ici on pourrait appeler un décodeur JS (ex: @zxing/library) pour analyser imageData
-          // Pour simplicité, on n'implémente pas le décodeur complet ici.
-          rafId = window.setTimeout(fallbackLoop, 300) as unknown as number;
-        };
-        fallbackLoop();
-        setMessage('Scanner : API native non disponible. Utiliser le bouton manuel si impossible.');
-      }
-    }
+        );
 
-    startCamera();
-
-    async function handleDetectedCode(code: string) {
-      // Eviter double-détection
-      setScanning(false);
-      try {
-        const prod = produitMap[code];
-        if (!prod) {
-          setMessage(`Code inconnu: ${code}. Vous pouvez l'ajouter via la configuration.`);
-        } else {
-          const vente = {
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-            maquis_id: maquisId,
-            produit_id: prod.id,
-            employe_id: employeId || null,
-            date_heure: new Date().toISOString(),
-            montant: prod.prix,
-            synchronise: false,
-            code_barre: code,
-          };
-          await enqueueSale(vente);
-          setMessage(`Vente enregistrée localement: ${prod.nom} — ${prod.prix} FCFA`);
-        }
+        setScanning(true);
       } catch (err) {
-        console.error('Erreur enregistrement vente', err);
-        setMessage('Erreur interne lors de l’enregistrement de la vente.');
+        console.error('Erreur initialisation scanner:', err);
+        setMessage('Impossible d\'accéder à la caméra. Vérifiez les permissions et que le site est en HTTPS.');
+        setScanning(false);
       }
-      setTimeout(() => setScanning(true), 800);
     }
+
+    initializeScanner();
 
     return () => {
-      setScanning(false);
-      if (rafId) cancelAnimationFrame(rafId);
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
+      if (scannerRef.current) {
+        scannerRef.current.stop().catch((err) => console.error('Erreur arrêt scanner:', err));
+        scannerRef.current = null;
       }
+      setScanning(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  async function handleDetectedCode(code: string) {
+    // Eviter double-détection
+    if (!scanning) return;
+    setScanning(false);
+
+    try {
+      const prod = produitMap[code];
+      if (!prod) {
+        setMessageType('error');
+        setMessage(`❌ Code inconnu: ${code}\nVeuillez l'ajouter via la configuration.`);
+      } else {
+        // Déduire 1 unité du stock
+        const newStock = Math.max(0, prod.stockActuel - 1);
+        const BOUTEILLES_PAR_CASIER = 12;
+        const casierRestant = Math.floor(newStock / BOUTEILLES_PAR_CASIER);
+        const bouteilleLot = newStock % BOUTEILLES_PAR_CASIER;
+
+        // Enregistrer la vente
+        const vente = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+          maquis_id: maquisId,
+          produit_id: prod.id,
+          employe_id: employeId || null,
+          date_heure: new Date().toISOString(),
+          montant: prod.prix,
+          synchronise: false,
+          code_barre: code,
+        };
+        await enqueueSale(vente);
+
+        // Notifier la mise à jour du stock
+        if (onStockUpdate) {
+          onStockUpdate(prod.id, newStock);
+        }
+
+        // Déterminer le type de message et son contenu
+        let alerteMessage = '';
+        
+        // Vérifier si le stock est faible (seuil d'alerte)
+        if (newStock <= prod.seuilAlerte) {
+          setMessageType('warning');
+          
+          if (newStock === 0) {
+            alerteMessage = `⚠️ RUPTURE DE STOCK: ${prod.nom}\nLe produit est épuisé! Réapprovisionnement urgent!`;
+          } else if (newStock <= Math.floor(prod.seuilAlerte / 2)) {
+            alerteMessage = `🚨 STOCK CRITIQUE: ${prod.nom}\nStock restant: ${casierRestant} casier${casierRestant > 1 ? 's' : ''} + ${bouteilleLot} bouteille${bouteilleLot > 1 ? 's' : ''}`;
+          } else {
+            alerteMessage = `⚠️ Stock faible: ${prod.nom}\nStock restant: ${casierRestant} casier${casierRestant > 1 ? 's' : ''} + ${bouteilleLot} bouteille${bouteilleLot > 1 ? 's' : ''}`;
+          }
+        } else {
+          setMessageType('success');
+          alerteMessage = `✅ Vente enregistrée: ${prod.nom}\n${prod.prix} FCFA | Stock: ${casierRestant} casier${casierRestant > 1 ? 's' : ''} + ${bouteilleLot} bouteille${bouteilleLot > 1 ? 's' : ''}`;
+        }
+
+        setMessage(alerteMessage);
+      }
+    } catch (err) {
+      console.error('Erreur enregistrement vente', err);
+      setMessageType('error');
+      setMessage('❌ Erreur interne lors de l\'enregistrement de la vente.');
+    }
+    setTimeout(() => setScanning(true), 800);
+  }
+
   const manualAdd = async () => {
-    // Le bouton manuel doit être visible au patron ; ici on montre l'exemple
     const nom = prompt('Nom du produit (ou code-barre) :');
     const prixS = prompt('Montant (en FCFA) :');
     if (!nom || !prixS) return;
@@ -158,14 +167,32 @@ export default function Scanner({ maquisId, produitMap, employeId, isPatron }: P
 
   return (
     <div>
-      <div>
-        <video ref={videoRef} style={{ width: '100%', height: 'auto' }} muted playsInline />
-      </div>
+      <div id="reader" style={{ width: '100%', maxWidth: '500px', margin: '0 auto' }}></div>
       <div>
         <button onClick={() => setScanning((s) => !s)}>{scanning ? 'Pause' : 'Démarrer le scan'}</button>
         {isPatron && <button onClick={manualAdd} style={{ marginLeft: 8 }}>Ajouter manuellement</button>}
       </div>
-      <div aria-live="polite" style={{ marginTop: 8 }}>{message}</div>
+      <div 
+        aria-live="polite" 
+        style={{ 
+          marginTop: 8,
+          padding: '12px',
+          borderRadius: '4px',
+          whiteSpace: 'pre-wrap',
+          backgroundColor: 
+            messageType === 'error' ? '#fee' :
+            messageType === 'warning' ? '#ffe' :
+            '#efe',
+          color:
+            messageType === 'error' ? '#c00' :
+            messageType === 'warning' ? '#660' :
+            '#060',
+          minHeight: '40px',
+          display: message ? 'block' : 'none',
+        }}
+      >
+        {message}
+      </div>
     </div>
   );
 }
